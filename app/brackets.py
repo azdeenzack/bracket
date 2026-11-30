@@ -40,6 +40,30 @@ def lookupPool(db, code):
     return pool
 
 
+def listMyPools(db, member):
+    """Find pools this browser created or entered without revealing other invitation codes."""
+    pools = db.execute(
+        """
+        SELECT pools.code, pools.name, pools.owner = :member AS isOwner,
+               entries.member IS NOT NULL AS hasEntry
+          FROM pools
+          LEFT JOIN entries ON entries.poolCode = pools.code AND entries.member = :member
+         WHERE pools.code IN (
+             SELECT code FROM pools WHERE owner = :member
+             UNION
+             SELECT poolCode FROM entries WHERE member = :member
+         )
+         ORDER BY pools.rowid DESC
+        """,
+        {"member": member},
+    )
+    return [
+        {"code": row["code"], "name": row["name"],
+         "isOwner": bool(row["isOwner"]), "hasEntry": bool(row["hasEntry"])}
+        for row in pools
+    ]
+
+
 def submitBracket(db, code, owner, name, picks):
     """Save one complete prediction per browser and pool before the tournament locks."""
     name = readName(name)

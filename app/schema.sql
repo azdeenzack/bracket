@@ -36,3 +36,5 @@ CREATE TABLE IF NOT EXISTS entries (
     final TEXT NOT NULL,
     PRIMARY KEY (poolCode,member)
 );
+CREATE INDEX IF NOT EXISTS poolsByOwner ON pools(owner);
+CREATE INDEX IF NOT EXISTS entriesByMember ON entries(member, poolCode);

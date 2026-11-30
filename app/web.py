@@ -10,7 +10,7 @@ from time import monotonic
 
 from flask import Flask, g, jsonify, request, session
 
-from .brackets import createPool, readPool, submitBracket, tournamentState
+from .brackets import createPool, listMyPools, readPool, submitBracket, tournamentState
 from .metrics import installMetrics
 from .scores import GAME_IDS, readGame, updateGame
 from .storage import RequestError, connect, initialize, transaction
@@ -121,6 +121,8 @@ def createApp(dbPath, *, adminKey=None, secretKey=None, scoreCacheSeconds=0, dea
             pool = myEntry = None
             if code:
                 pool, myEntry = readPool(db, code, session["member"], stateData["locked"], games)
+            else:
+                stateData["myPools"] = listMyPools(db, session["member"])
         return jsonify(**stateData, games=games, pool=pool, myEntry=myEntry,
                        csrfToken=session["csrf"], isAdmin=bool(session.get("admin")))
 

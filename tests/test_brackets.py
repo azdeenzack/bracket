@@ -77,6 +77,19 @@ class TournamentTests(unittest.TestCase):
         self.assertEqual(self.game("sf1", 0, 0, 0).status_code, 400)
         self.assertFalse(self.host.get("/api/state").json["locked"])
 
+    def testHomeRemembersOnlyMyPools(self):
+        """An owner can recover an empty pool and a returning friend can recover a saved entry."""
+        mine = self.host.get("/api/state").json["myPools"]
+        self.assertEqual([{"code": self.code, "name": "College friends",
+                           "hasEntry": False, "isOwner": True}], mine)
+        self.friend.get(f"/api/state?code={self.code}")
+        self.assertEqual([], self.friend.get("/api/state").json["myPools"])
+        self.assertEqual(200, self.entry(self.friend, "Alex").status_code)
+        joined = self.friend.get("/api/state").json["myPools"]
+        self.assertEqual([{"code": self.code, "name": "College friends",
+                           "hasEntry": True, "isOwner": False}], joined)
+        self.assertEqual([], self.admin.get("/api/state").json["myPools"])
+
     def testLiveScoreAndAdvancement(self):
         """Score writes lock the tournament, reject stale updates and advance a shootout winner."""
         self.entry(self.host, "Fan")

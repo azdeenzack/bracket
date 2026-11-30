@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171816">
+  <title>Touchline | Division III bracket pool</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap mast-inner">
+      <a class="wordmark" href="/" aria-label="Touchline home">
+        <img src="/static/icon.svg" alt="" width="34" height="34">TOUCHLINE
+      </a>
+      <nav aria-label="Main navigation">
+        <a id="pool-navigation" href="/">Bracket pool</a>
+        <a id="ops-navigation" href="/ops">Operations</a>
+        <button type="button" class="nav-keeper" data-action="keeper">Scorekeeper</button>
+      </nav>
+    </div>
+  </header>
+  <main id="content" tabindex="-1"><p class="wrap loading">Loading tournament…</p></main>
+  <noscript><p class="wrap">Enable JavaScript to create a pool or follow a match.</p></noscript>
+  <footer class="wrap footer">
+    <span><strong>TOUCHLINE</strong> <span class="footer-divider">/</span> Division III soccer</span>
+    <span>Independent demo <span class="footer-divider">·</span> <button type="button" class="text-button" data-action="credits">Sources &amp; credits</button></span>
+  </footer>
+  <dialog id="panel" aria-labelledby="panel-title">
+    <header class="dialog-head"><h2 id="panel-title"></h2><button type="button" class="icon-button" data-action="close" aria-label="Close dialog">×</button></header>
+    <div id="panel-body"></div>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
