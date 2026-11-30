@@ -25,6 +25,7 @@ class OperationsTests(unittest.TestCase):
         client = app.test_client()
         result = client.get("/api/games/sf1")
         self.assertIn("X-Request-ID", result.headers)
+        self.assertRegex(result.headers["Server-Timing"], r"^app;dur=[0-9.]+$")
         client.get("/api/games/private-example")
         client.get("/api/metrics")
         dashboard = client.get("/api/metrics").json

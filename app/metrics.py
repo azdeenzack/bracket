@@ -176,6 +176,7 @@ def installMetrics(app: Flask) -> None:
         if metrics.finish(entry, g.isScoreRead, isScoreWrite):
             logger.info(json.dumps(entry, separators=(",", ":")))
         response.headers["X-Request-ID"] = g.telemetryId
+        response.headers["Server-Timing"] = f"app;dur={durationMs}"
         return response
 
     @app.get("/api/metrics")
