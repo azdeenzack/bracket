@@ -20,7 +20,7 @@ class ComponentTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "tournament.sqlite3"
-        self.app = createApp(self.path, adminKey="private-test-key", scoreCacheSeconds=60,
+        self.app = createApp(self.path, adminKey="private-test-key",
                              deadline="2099-01-01T00:00:00Z")
         self.client = self.app.test_client()
 
@@ -45,8 +45,10 @@ class ComponentTests(unittest.TestCase):
             self.assertEqual(reply.status_code, 200)
             reply.close()
         self.assertEqual(started["components"], self.snapshot()["components"])
-        self.assertEqual(self.client.get("/api/games/sf1").headers["X-Score-Source"], "sqlite")
-        self.assertEqual(self.client.get("/api/games/sf1").headers["X-Score-Source"], "cache")
+        self.assertEqual(self.app.config["SCORE_CACHE_SECONDS"], 1)
+        with patch("app.web.monotonic", return_value=10.0):
+            self.assertEqual(self.client.get("/api/games/sf1").headers["X-Score-Source"], "sqlite")
+            self.assertEqual(self.client.get("/api/games/sf1").headers["X-Score-Source"], "cache")
         self.assertEqual(self.client.get("/api/games/private-id").status_code, 404)
         snapshot = self.snapshot()
         self.assertEqual(started["instanceId"], snapshot["instanceId"])
@@ -61,7 +63,7 @@ class ComponentTests(unittest.TestCase):
         self.assertEqual(snapshot["counters"],
                          dict(cacheHits=1, cacheMisses=1, cacheBypasses=0,
                               httpSuccess=2, httpRejected=1, httpFaults=0))
-        uncached = createApp(self.path, adminKey="private-test-key").test_client()
+        uncached = createApp(self.path, adminKey="private-test-key", scoreCacheSeconds=0).test_client()
         self.assertEqual(uncached.get("/api/games/sf2").status_code, 200)
         restarted = uncached.get("/api/telemetry").json
         self.assertNotEqual(snapshot["instanceId"], restarted["instanceId"])

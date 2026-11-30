@@ -6,7 +6,7 @@ from pathlib import Path
 
 from waitress import serve
 
-from .web import createApp
+from .web import DEFAULT_SCORE_CACHE_SECONDS, createApp
 
 
 def main():
@@ -16,7 +16,12 @@ def main():
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--threads", type=int, default=8)
-    parser.add_argument("--score-cache-seconds", type=float, default=0)
+    parser.add_argument(
+        "--score-cache-seconds",
+        type=float,
+        default=DEFAULT_SCORE_CACHE_SECONDS,
+        help="Score snapshot lifetime in seconds (default: %(default)s). Use 0 for uncached comparisons.",
+    )
     parser.add_argument("--deadline", help="ISO-8601 entry deadline for a newly created database")
     args = parser.parse_args()
     if args.threads < 1:

@@ -32,7 +32,7 @@ These rates bracket the first failure on the tested steps. The hardware was shar
 
 Most fans ask for the same score between goals. Without a cache each request opens SQLite and reads the match and its recent events. With the cache, the first read after expiry loads that snapshot and subsequent readers reuse it. At 400/s each cached run served **3,192 of 3,200 reads from memory** and fetched the other eight snapshots from SQLite. That also freed the server threads to answer more readers. Response source is visible in the `X-Score-Source` header.
 
-The scorekeeper's process clears its cache after a write. Another process may serve its previous revision until its own one-second TTL expires. A visible browser then waits for its next two-second poll. Picks, ownership and the deadline always use the database. The [two-worker freshness test](../tests/test_brackets.py) checks this behavior. The default server starts with caching disabled for baseline comparisons. Enable it with `--score-cache-seconds 1`.
+The scorekeeper's process clears its cache after a write. Another process may serve its previous revision until its own one-second TTL expires. A visible browser then waits for its next two-second poll. Picks, ownership and the deadline always use the database. The [two-worker freshness test](../tests/test_brackets.py) checks this behavior. The default server now uses the one-second cache. The benchmark explicitly selects `--score-cache-seconds 0` for its uncached comparisons.
 
 ## Where the time went
 

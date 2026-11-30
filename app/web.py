@@ -16,7 +16,11 @@ from .scores import GAME_IDS, readGame, updateGame
 from .storage import RequestError, connect, initialize, transaction
 
 
-def createApp(dbPath, *, adminKey=None, secretKey=None, scoreCacheSeconds=0, deadline=None):
+DEFAULT_SCORE_CACHE_SECONDS = 1.0
+
+
+def createApp(dbPath, *, adminKey=None, secretKey=None,
+              scoreCacheSeconds=DEFAULT_SCORE_CACHE_SECONDS, deadline=None):
     """Build a WSGI app for one local database, initializing its fixture if needed."""
     if not isfinite(scoreCacheSeconds) or scoreCacheSeconds < 0:
         raise ValueError("Score cache lifetime must be finite and nonnegative.")
@@ -150,7 +154,7 @@ def createApp(dbPath, *, adminKey=None, secretKey=None, scoreCacheSeconds=0, dea
 
     @app.get("/api/games/<gameId>")
     def gameScore(gameId):
-        """Read the selected game; optionally reuse a bounded per-process snapshot."""
+        """Serve the selected game through the process-local score cache."""
         if not scoreCacheSeconds:
             countEvent("cacheBypasses")
             db = database()

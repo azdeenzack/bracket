@@ -24,7 +24,7 @@ flowchart LR
     Ops["Operator browser"] -->|"Traffic demo on :8000/ops"| App
     Ops -->|"Read independent dashboard on :8001"| Monitor["Monitor process"]
     Monitor -->|"Poll target over loopback HTTP"| App
-    App -->|"Check game snapshot on score GET"| Cache["Demo cache: 1 second per game"]
+    App -->|"Check game snapshot on score GET"| Cache["In-process score cache · 1 second"]
     App -->|"Transactional state"| Db[("Local SQLite")]
     App -->|"Route, status, time, request ID"| Log["Process log"]
 ```
@@ -41,7 +41,7 @@ Waitress serves a Flask application and the static browser UI on port 8000. A se
 
 ## Score cache
 
-The unconfigured server starts with caching disabled. On a miss, the game endpoint loads the score and up to 50 recent events from SQLite. One lock covers all three games, including refills and JSON conversion on a hit. If many different games make cache-lock wait grow, measure per-game locks before introducing a network cache.
+The default score-cache lifetime is one second. On a miss, the game endpoint loads the score and up to 50 recent events from SQLite. One lock covers all three games, including refills and JSON conversion on a hit. If many different games make cache-lock wait grow, measure per-game locks before introducing a network cache.
 
 **Scope.** The cache holds only public game snapshots, keyed by game ID. The Final Four fixture bounds it to three keys per process. Pool views and standings read SQLite. Deadline checks and score writes use database transactions. Authorization is checked on each protected request. The browser receives `Cache-Control: no-store` on API responses.
 
