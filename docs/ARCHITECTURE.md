@@ -86,3 +86,38 @@ The default bind address is `127.0.0.1`. Any browser on this host can view the o
 - **Add a feed adapter.** A licensed sports feed or supported provider API could send the same validated operation as the manual scorekeeper. Track upstream event time, ingestion lag, failed deliveries and corrections. Manual entry keeps local operation independent of external sites and the live match schedule.
 - **Add asynchronous consumers when needed.** Persist an outbox event alongside the score transaction. A relay can publish to Kafka using game ID as the partition key. Notification and history consumers can replay events and deduplicate by game ID and revision. That avoids a score commit succeeding while its notification is lost.
 - **Run across hosts.** Introduce a load balancer, shared transactional database, HTTPS and centrally managed keys. Aggregate metrics and logs and add authenticated operator access, restore testing and alerting. Measurements on one laptop guide the next experiment.
+
+### Proposed design for many games and millions of fans
+
+One million viewers each polling an open game every two seconds would offer 500,000 score reads/s. This estimate sizes the proposed workload. The local benchmarks measure only the current implementation. [Full-size production design diagram](scaled-architecture.png)
+
+```mermaid
+flowchart LR
+    Fans["Fans"] -->|"Open game"| Edge["CDN · static files and public snapshots"]
+    Edge -->|"Cache miss via load balancer"| Score["Score API replicas"]
+    Feed["Authorized scorekeepers or feed"] -->|"Post an update"| Score
+    Score -->|"Look up or fill game snapshot"| Redis["Redis · shared game cache"]
+    Score -->|"Read on miss / commit score and event"| Games[("Games PostgreSQL")]
+    Games -->|"Committed outbox rows"| Relay["Outbox relay"]
+    Relay -->|"Publish in game revision order"| Bus["Kafka · key by game ID"]
+    Bus --> Live["Live gateways · game subscriptions"]
+    Live -->|"Push score and revision"| Fans
+    Bus --> Worker["Standings workers"]
+    Fans -->|"Private picks via load balancer"| Pool["Pool API replicas"]
+    Pool --> Pools[("Pools PostgreSQL")]
+    Worker -->|"Save updated points"| Pools
+    Pool -->|"Authorized standings reads"| Board["Redis · standings by pool"]
+    Worker -->|"Invalidate after points commit"| Board
+```
+
+| Owner | Durable tables | Cache placement |
+| --- | --- | --- |
+| Identity | `users(userId, identityProviderId)`, `scorekeeperAssignments(userId, tournamentId)` | Public edge caches only serve public content. Authorize private pool reads and score writes at the API. |
+| Games | `tournaments`, `teams`, `games(gameId, tournamentId, homeTeamId, awayTeamId, status, scores, revision)`, `scoreEvents(gameId, revision, updateId, actorId, scoreSnapshot)`, `outbox(eventId, gameId, revision, payload)` | The CDN can reuse public snapshots briefly. On an edge miss, any score API replica can read Redis by game ID. A Redis miss loads PostgreSQL. Expire snapshots quickly and refresh after a committed edit using its revision to prevent older updates overwriting newer ones. |
+| Pools | `entryWindows(tournamentId, deadline, locked)`, `pools(poolId, tournamentId, ownerId)`, `poolMembers(poolId, userId)`, `entries(entryId, poolId, userId)`, `picks(entryId, gameId, teamId)`, `entryGamePoints(entryId, gameId, resultRevision, points)` | Cache leaderboard pages under the pool ID after authorization. Read the authoritative entry window and write picks together in PostgreSQL. Partition by pool ID as submission volume warrants. |
+
+**Two updates to one game.** A scorekeeper submits 1–0 with a unique update ID and the last revision they saw. The score API authenticates the caller and commits the score, event and outbox row together. A retry with the same ID and payload returns the original result. A different edit based on a stale revision receives HTTP 409 so its author can refresh before applying it. This prevents one scorekeeper silently overwriting another's goal.
+
+The relay publishes committed updates to Kafka in revision order for each game. A later 1–1 score has a higher revision. Gateways push the new snapshot to viewers subscribed to that game. A reconnecting viewer can fetch the latest score. Standings workers receive events keyed by game and revision. They record each entry's points and the applied revision together so a retry can resume a partial update or skip an entry that is already current. Consumer offset lag shows the backlog in records. Compare the event's commit time with its gateway delivery time to measure commit-to-gateway latency. [Kafka topics and partitions](https://kafka.apache.org/intro/) · [Transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html)
+
+**Fairness across databases.** The Pool API owns entry closure. For an early kickoff, the Score API waits for the Pool API to confirm entries are closed before it accepts the first live update. If pools are physically sharded, that confirmation covers every affected shard. A delayed Kafka consumer can postpone a leaderboard refresh, but it cannot extend the submission window.
