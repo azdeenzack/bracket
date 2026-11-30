@@ -11,6 +11,7 @@ Thumbs.db
 instance/
 *.sqlite*
 *.key
+*.admin-key
 *.secret
 .env
 *.log

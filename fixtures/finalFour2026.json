@@ -1,0 +1,9 @@
+{
+  "source": "https://www.columbussports.org/d3soccer/",
+  "venue": "Historic Crew Stadium, Columbus, Ohio",
+  "games": [
+    {"id":"sf1","home":"Amherst","away":"St. Olaf","scheduledAt":"2026-12-04T20:00:00Z"},
+    {"id":"sf2","home":"SUNY Cortland","away":"Carnegie Mellon","scheduledAt":"2026-12-04T23:30:00Z"},
+    {"id":"final","home":null,"away":null,"scheduledAt":"2026-12-06T17:00:00Z"}
+  ]
+}
