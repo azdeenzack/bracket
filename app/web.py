@@ -11,7 +11,7 @@ from time import monotonic
 from flask import Flask, g, jsonify, request, session
 
 from .brackets import createPool, listMyPools, readPool, submitBracket, tournamentState
-from .metrics import installMetrics
+from .metrics import countEvent, installMetrics, timed
 from .scores import GAME_IDS, readGame, updateGame
 from .storage import RequestError, connect, initialize, transaction
 
@@ -33,7 +33,8 @@ def createApp(dbPath, *, adminKey=None, secretKey=None, scoreCacheSeconds=0, dea
     def database():
         """Open a connection on first access, then reuse it for this request."""
         if "db" not in g:
-            g.db = connect(dbPath)
+            with timed("db_connect"):
+                g.db = connect(dbPath)
         return g.db
 
     @app.teardown_appcontext
@@ -104,7 +105,13 @@ def createApp(dbPath, *, adminKey=None, secretKey=None, scoreCacheSeconds=0, dea
     @app.get("/healthz")
     def health():
         """Confirm the process can read an initialized tournament database."""
-        database().execute("SELECT id FROM tournament WHERE id=1").fetchone()
+        started = monotonic()
+        try:
+            row = database().execute("SELECT id FROM tournament WHERE id=1").fetchone()
+        finally:
+            g.probeDbMs = (monotonic() - started) * 1000
+        if row is None:
+            return jsonify(status="unavailable"), 503
         return jsonify(status="ok")
 
     @app.get("/api/state")
@@ -136,27 +143,37 @@ def createApp(dbPath, *, adminKey=None, secretKey=None, scoreCacheSeconds=0, dea
     def saveEntry(code):
         """Upsert the current session's bracket without accepting caller-supplied ownership."""
         data = body()
-        submitBracket(database(), code.upper(), session["member"], data.get("name"), data.get("picks"))
+        db = database()
+        with timed("bracket_submit"):
+            submitBracket(db, code.upper(), session["member"], data.get("name"), data.get("picks"))
         return jsonify(saved=True)
 
     @app.get("/api/games/<gameId>")
     def gameScore(gameId):
         """Read the selected game; optionally reuse a bounded per-process snapshot."""
         if not scoreCacheSeconds:
+            countEvent("cacheBypasses")
             db = database()
             with transaction(db):
                 game = readGame(db, gameId)
             return jsonify(game), {"X-Score-Source": "sqlite"}
         if gameId not in GAME_IDS:
             raise RequestError("Game not found.", 404)
-        with cacheLock:
+        with timed("cache_lock_wait"):
+            cacheLock.acquire()
+        try:
             cached = cache.get(gameId)
             if cached and monotonic() < cached[0]:
-                return jsonify(cached[1]), {"X-Score-Source": "cache"}
+                countEvent("cacheHits")
+                with timed("cache_hit"):
+                    return jsonify(cached[1]), {"X-Score-Source": "cache"}
+            countEvent("cacheMisses")
             db = database()
             with transaction(db):
                 game = readGame(db, gameId)
             cache[gameId] = (monotonic() + scoreCacheSeconds, game)
+        finally:
+            cacheLock.release()
         return jsonify(game), {"X-Score-Source": "sqlite"}
 
     @app.post("/api/admin/login")
@@ -181,7 +198,10 @@ def createApp(dbPath, *, adminKey=None, secretKey=None, scoreCacheSeconds=0, dea
     def setScore(gameId):
         """Commit the score and clear all local game snapshots, including the final."""
         checkAdmin()
-        game = updateGame(database(), gameId, body())
+        data = body()
+        db = database()
+        with timed("score_publish"):
+            game = updateGame(db, gameId, data)
         with cacheLock:
             cache.clear()
         return jsonify(game)

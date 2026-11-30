@@ -4,9 +4,11 @@ import json
 import os
 import secrets
 import sqlite3
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .metrics import timed
 
 
 class RequestError(Exception):
@@ -42,13 +44,18 @@ def connect(dbPath):
 @contextmanager
 def transaction(db, *, write=False):
     """Hold a consistent snapshot, reserving the writer before dependent checks."""
-    db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-    try:
-        yield
-        db.commit()
-    except BaseException:
-        db.rollback()
-        raise
+    if write:
+        with timed("sqlite_writer_wait"):
+            db.execute("BEGIN IMMEDIATE")
+    else:
+        db.execute("BEGIN")
+    with timed("sqlite_write_transaction") if write else nullcontext():
+        try:
+            yield
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
 
 
 def resolveAdminKey(dbPath, suppliedKey):

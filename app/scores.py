@@ -1,5 +1,6 @@
 """Read tournament fixtures and serialize score changes, finals and advancement."""
 
+from .metrics import timed
 from .storage import RequestError, transaction, utcNow
 
 
@@ -8,13 +9,15 @@ GAME_IDS = ("sf1", "sf2", "final")
 
 def readGame(db, gameId):
     """Return a game and its 50 most recent updates, newest first, from one snapshot."""
-    row = db.execute("SELECT * FROM games WHERE id=?", (gameId,)).fetchone()
-    if row is None:
-        raise RequestError("Game not found.", 404)
-    game = dict(row)
-    events = db.execute("SELECT at,message FROM scoreEvents WHERE gameId=? ORDER BY id DESC LIMIT 50",
-                        (gameId,))
-    game["events"] = [dict(event) for event in events]
+    with timed("sqlite_game_read"):
+        row = db.execute("SELECT * FROM games WHERE id=?", (gameId,)).fetchone()
+        if row is None:
+            raise RequestError("Game not found.", 404)
+        events = db.execute("SELECT at,message FROM scoreEvents WHERE gameId=? ORDER BY id DESC LIMIT 50",
+                            (gameId,)).fetchall()
+    with timed("game_materialize"):
+        game = dict(row)
+        game["events"] = [dict(event) for event in events]
     return game
 
 
