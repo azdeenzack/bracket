@@ -1,6 +1,6 @@
 # Live-score read capacity
 
-At **400 offered game reads per second**, one uncached process took **291–312 ms at p95** and completed 94–95% of offered reads. Two uncached processes handled every read at **58–64 ms**. One process with a one-second cache also handled every read, at **13–16 ms**. Each range spans two independent rate sweeps on the same laptop. [Raw results for all 30 steps](benchmark-results.json)
+At **400 offered game reads per second**, one uncached process took **291–312 ms at p95** and completed 94–95% of offered reads. Two uncached processes handled every read at **58–64 ms**. One process with a one-second cache also handled every read, at **13–16 ms**. Each range spans two sweeps using the same running processes for that configuration, before component-level instrumentation was added. [Raw results for all 30 steps](benchmarks/benchmark-results.json)
 
 ## What was tested
 
@@ -36,13 +36,15 @@ The scorekeeper's process clears its cache after a write. Another process may se
 
 ## Where the time went
 
-A second experiment doubled the available readers to 96 and added a `Server-Timing` header. At 800 offered reads/s, one uncached process spent 32–44 ms at p95 inside Flask. Time from dispatch through the complete response, including server queuing, was 307–556 ms. The client also waited for a free reader. With the one-second cache, Flask p95 fell to 0.19–0.25 ms and the client completed all 6,400 scheduled reads in each sweep. The two independent latency distributions cannot be added by summing their percentiles. [Raw timing breakdown](benchmark-diagnostic.json)
+A second experiment doubled the available readers to 96 and added a `Server-Timing` header. At 800 offered reads/s, one uncached process spent 32–44 ms at p95 inside Flask. Time from dispatch through the complete response, including server queuing, was 307–556 ms. The client also waited for a free reader. With the one-second cache, Flask p95 fell to 0.19–0.25 ms and the client completed all 6,400 scheduled reads in each sweep. These timings come from the same successful requests. Their separate p95 values describe different points in the distribution and cannot be added to reconstruct a request. [Raw timing breakdown](benchmarks/benchmark-diagnostic.json)
 
 The 96-reader result shows why the 48-reader breach is a limit of that tested arrangement. Changing available client concurrency changes where the queue forms. The experiments show that avoiding repeated database access reduces application work and that tail latency can grow outside the Flask handler. They do not isolate a specific SQLite lock, CPU core or disk as the bottleneck.
 
-## Reproduce
+## Instrumented service recheck
 
-The original rate sweeps above predate the component-level instrumentation. With those timers enabled, we repeated the 400/s comparison on the same laptop with 48 readers and the same eight-second steps. Client p95 was 221–342 ms for one uncached process, 62–68 ms for two uncached processes, and 14–15 ms for one cached process. The cached and two-process configurations completed all 3,200 offered reads in each repeat. This single-rate recheck does not measure instrumentation overhead in isolation. [Instrumented recheck data](benchmark-instrumented.json)
+The original rate sweeps above predate the component-level instrumentation. With those timers enabled, we repeated the 400/s comparison on the same laptop with 48 readers and the same eight-second steps. Client p95 was 221–342 ms for one uncached process, 62–68 ms for two uncached processes, and 14.2–14.4 ms for one cached process. The cached and two-process configurations completed all 3,200 offered reads in each repeat. This single-rate recheck does not measure instrumentation overhead in isolation. [Instrumented recheck data](benchmarks/benchmark-instrumented.json)
+
+## Reproduce
 
 From the repository root after installing the dependencies, run the following in PowerShell. The script starts and stops isolated local app processes and leaves existing pools intact.
 

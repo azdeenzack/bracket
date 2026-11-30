@@ -1,6 +1,6 @@
 # Touchline media
 
-All display assets are served from this directory. External links provide attribution and original material.
+The bracket app serves its images and font from this directory. The independent monitoring site serves its own interface from [monitor/static/](../../monitor/static/).
 
 | Local asset | Source and treatment |
 | --- | --- |

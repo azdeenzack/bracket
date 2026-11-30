@@ -90,7 +90,6 @@ h3 { font-size:16px; }
 .chart .zero { stroke:#56594c; }
 .chart .guide { stroke:#a8aa99; stroke-dasharray:3 4; }
 .chart .failed-point { stroke:var(--danger); stroke-width:2; }
-.chart .marker { stroke:#8f8770; stroke-dasharray:2 4; }
 .inspection { display:flex; align-items:center; flex-wrap:wrap; gap:12px; border-top:1px solid var(--line); margin-top:5px; padding-top:11px; }
 .inspection label,.inspection output { font-size:12px; }
 .inspection input { accent-color:var(--gold); width:min(200px,32%); }
