@@ -12,7 +12,13 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m app
 ```
 
-Open the [bracket pool](http://127.0.0.1:8000/) or the [operations dashboard](http://127.0.0.1:8000/ops). The service binds to loopback by default. Press `Ctrl+C` to stop it. Starting the app with the same database restores pools, picks and game state.
+Open the [bracket pool](http://127.0.0.1:8000/) or the app's [game traffic dashboard](http://127.0.0.1:8000/ops). Both use the same application process. In a second PowerShell terminal at the repository root, start the independent monitor.
+
+```powershell
+.\.venv\Scripts\python.exe -m monitor --target http://127.0.0.1:8000
+```
+
+Open the [monitor on port 8001](http://127.0.0.1:8001/). It samples the target every two seconds and can show a failed check even after the application stops. Both services bind to loopback by default. Press `Ctrl+C` in each terminal to stop its process. Starting the app with the same database restores pools, picks and game state.
 
 ## Play with a friend
 
@@ -43,9 +49,19 @@ $lockTime = (Get-Date).ToUniversalTime().AddHours(1).ToString('yyyy-MM-ddTHH:mm:
 
 The deadline is set when the database is created. Reuse the printed database path to resume that tournament. Its generated scorekeeper key lives beside it.
 
+## Observe live traffic
+
+From **Operations** on port 8000, choose **Open live monitor**, then **Start fresh**. For a small pulse, **Simulate 20 fans** on the app generates 100 game reads in ten seconds. To see two distinct traffic levels on the current app, run this from a third PowerShell terminal at the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/liveTraffic.py
+```
+
+The script targets port 8000 by default. It waits five seconds, offers 100 game reads/s for six seconds, offers 300/s for six seconds, and finishes with five idle seconds. All 2,400 offered reads target the first semifinal. The script makes no tournament writes. Compare **Game read HTTP** with **Game SQL reads** or **Cached score** in the monitor. For capacity measurements, `scripts/benchmark.py` starts its own isolated servers and database. [Performance report](docs/PERFORMANCE.md)
+
 ## Operate and extend
 
-- Open **Operations** for throughput, p95 latency, HTTP errors, concurrent reads and a recent request log. **Simulate 20 fans** generates 100 local game reads over ten seconds. The separate load driver runs against its own servers and temporary database. [Performance report](docs/PERFORMANCE.md)
+- Stop the app while leaving the monitor running to see the target go down. Restart against the same database to see a new process baseline.
 - Read about storage, key handling, entry deadlines, score versions and the effect of a second app process. [Architecture notes](docs/ARCHITECTURE.md) · [System diagrams (PDF)](docs/architecture.pdf)
 - Use the contributor map to locate the files, tests and project conventions. The site credits its images, team marks and font in the footer. [Agent guide](AGENTS.md) · [Asset credits](app/static/ATTRIBUTION.md)
 

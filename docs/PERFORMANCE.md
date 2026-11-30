@@ -42,11 +42,14 @@ The 96-reader result shows why the 48-reader breach is a limit of that tested ar
 
 ## Reproduce
 
+The original rate sweeps above predate the component-level instrumentation. With those timers enabled, we repeated the 400/s comparison on the same laptop with 48 readers and the same eight-second steps. Client p95 was 221–342 ms for one uncached process, 62–68 ms for two uncached processes, and 14–15 ms for one cached process. The cached and two-process configurations completed all 3,200 offered reads in each repeat. This single-rate recheck does not measure instrumentation overhead in isolation. [Instrumented recheck data](benchmark-instrumented.json)
+
 From the repository root after installing the dependencies, run the following in PowerShell. The script starts and stops isolated local app processes and leaves existing pools intact.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/benchmark.py --rates 100 250 400 800 1600 --seconds 8 --repeats 2 --out artifacts/measured.json
 .\.venv\Scripts\python.exe scripts/benchmark.py --rates 400 800 --seconds 8 --repeats 2 --clients 96 --configs one cached --out artifacts/diagnostic.json
+.\.venv\Scripts\python.exe scripts/benchmark.py --rates 400 --seconds 8 --repeats 2 --out artifacts/instrumented-400.json
 ```
 
 The report covers a hot, read-only match with the default empty event history. Score-entry bursts, large pools, a longer event feed and a separate client machine would each merit their own workload. Fine-grained steps between the tested rates and longer isolated runs would narrow the operating limit.

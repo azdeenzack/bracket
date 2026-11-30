@@ -13,6 +13,7 @@ Start with the [README](README.md) to run the Python server and join a pool from
 ## Project rules
 
 - Keep HTTP handling in the web layer and apply tournament rules in the bracket and score modules. The load driver should exercise the same endpoint a fan uses.
+- The independent monitor lives in `monitor/` and runs with `python -m monitor`. It probes the app over HTTP and keeps its own bounded history. Exercise outage scenarios on isolated ports and databases. Keep readiness checks and telemetry scrapes out of application traffic counters.
 - Pool ownership belongs to the creator's browser session. Possession of a six-letter invitation code grants access to the pool. Only the separately authenticated tournament scorekeeper can lock entries or publish results.
 - Use a separate database for each test or rehearsal. Preserve the user's saved pools when preparing a new demo.
 - Changes to entry ownership, deadline enforcement, game finalization or score revisions should include a test of the affected rule.
