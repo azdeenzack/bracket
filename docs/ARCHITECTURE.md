@@ -10,7 +10,9 @@ A pool holds friends' predictions for one tournament. All pools follow the same 
 | SUNY Cortland vs. Carnegie Mellon | December 4 at 6:30 p.m. Eastern |
 | Semifinal winners at Historic Crew Stadium | December 6 at noon Eastern |
 
-The fixture seed uses the host's published schedule. Scores are entered manually during rehearsal. [Championship host schedule](https://www.columbussports.org/d3soccer/)
+The fixture seed uses the host's published schedule. The tournament scorekeeper enters scores manually. [Championship host schedule](https://www.columbussports.org/d3soccer/)
+
+A printable technical overview covers the runtime, transactions and read-scaling configuration. [System diagrams (PDF)](architecture.pdf)
 
 ## Request paths
 
@@ -24,7 +26,7 @@ flowchart LR
     App -->|"Route, status, time, request ID"| Log["Process log"]
 ```
 
-Waitress serves a Flask application and the static browser UI. Browser sessions identify fans. The database persists membership, entries, the tournament lock and game revisions. Keep the database on a local disk. The benchmark can place two app processes on the same host and distribute reads between them. Both use the same database. The dashboard reports from the process you visit.
+Waitress serves a Flask application and the static browser UI. Browser sessions identify fans. The database persists pool ownership, submitted entries, the tournament lock and game revisions. Opening an invite loads the pool. Saving a bracket adds the fan to its standings. Keep the database on a local disk. The benchmark can place two app processes on the same host and distribute reads between them. Both use the same database. The dashboard reports from the process you visit.
 
 ## From picks to points
 
@@ -36,24 +38,40 @@ Waitress serves a Flask application and the static browser UI. Browser sessions 
 
 ## What the operator can see
 
-An open match polls a read-only game endpoint every two seconds. The viewer shows the latest successful fetch and flags refresh failures. A reopened match can read the current committed snapshot directly. With score caching enabled, a worker can serve its cached snapshot until the configured TTL expires.
+An open match polls a read-only game endpoint every two seconds. The viewer shows the latest successful fetch and flags refresh failures. A reopened match reads the current snapshot. The default cache TTL is zero. With `--score-cache-seconds 1`, the writer clears its own cache on a successful update. Another process can serve its preceding snapshot for up to one second, followed by the browser's next poll. This trades a bounded delay for fewer database reads during a popular match.
 
-Open `/healthz` for readiness, `/ops` for the local dashboard, and `/api/metrics` for the underlying data. Inspect the request rate and p95 for game reads, errors and time since the last score write observed by this process. An old score alone cannot distinguish an uneventful match from a broken feed. Keep a match viewer open when explaining normal polling traffic. Each app process maintains its own metrics in memory, so a restart starts a fresh measurement window.
+Open `/healthz` for database readiness, `/ops` for the local dashboard, and `/api/metrics` for the underlying data. Inspect the trailing minute of game reads, the approximate p95 from latency bins, HTTP errors, concurrent reads and time since the last score write observed by this process. An old score alone cannot distinguish an uneventful match from a broken feed. Keep a match viewer open when explaining normal polling traffic. Each app process maintains its own metrics in memory, so a restart starts a fresh measurement window. The request log samples routine reads and records slow requests, writes and HTTP errors with route templates and request IDs. Dashboard latency measures time inside the app. Client measurements also include network and server queuing.
 
-The load driver uses the same game endpoint as a fan. Compare client-side latency and completions with what each worker observed. The [performance report](PERFORMANCE.md) records the workload, service-level thresholds, scaling result and experiment limits.
+The load driver uses the same game endpoint as a fan. Compare client-side latency and completions with what each worker observed. The performance report records the workload, service-level thresholds, scaling result and experiment limits. [Performance report](PERFORMANCE.md) · [Recorded benchmark data](benchmark-results.json)
+
+## Implemented files and entry points
+
+| Source | Responsibility |
+| --- | --- |
+| [CLI](../app/__main__.py) and [HTTP routes](../app/web.py) | `main` starts Waitress. `createApp` builds Flask routes, session and CSRF checks, game cache, readiness and response headers. |
+| [Storage](../app/storage.py), [schema](../app/schema.sql) and [fixture seed](../fixtures/finalFour2026.json) | `initialize` prepares SQLite, durable keys, constraints and the three games. `transaction` manages a consistent read or a serialized write. |
+| [Bracket rules](../app/brackets.py) and [scores](../app/scores.py) | `submitBracket` validates entries, `readPool` calculates standings, and `updateGame` checks revisions, records events and advances winners. |
+| [Browser app](../app/static/) | `main.js` coordinates page navigation, requests and refreshes. `pool.js`, `game.js` and `operations.js` render each view. |
+| [Telemetry](../app/metrics.py), [benchmark](../scripts/benchmark.py) and [load client](../scripts/benchClient.py) | `installMetrics` instruments requests. The runner starts isolated services and the client measures offered traffic and latency. |
+| [Tests](../tests/) | HTTP workflows, concurrency, correctness and telemetry. |
+| [Runbook](../README.md), [agent guide](../AGENTS.md) and [technical documentation](./) | Setup, contributor orientation, architecture diagrams and load evidence. |
+
+`GET /api/state` bootstraps a session and lists the pools that browser created or entered. `GET /api/state?code=ABCDEF` reads the tournament and selected pool in one database snapshot. `POST /api/pools` creates a pool, and `POST /api/pools/<code>/entries` saves its member's entry. `GET /api/games/<gameId>` returns the score and up to 50 newest events for `sf1`, `sf2` or `final`. The scorekeeper signs in at `POST /api/admin/login`, can close the tournament at `POST /api/admin/lock` and updates games at `POST /api/admin/games/<gameId>`.
 
 ## Security and failure boundaries
 
 | Boundary | Control and remaining tradeoff |
 | --- | --- |
-| Fan identity | A signed browser session binds a member to their entry. A display name identifies someone to friends. A cleared cookie loses that browser's identity. There is no account recovery. |
+| Fan identity | A signed, HttpOnly, SameSite=Lax cookie binds a browser session to its entry. Someone who clears cookies can submit a second entry while picks remain open. There is no account recovery. Each POST requires a session-bound CSRF token. The server validates names, pick combinations and scores and limits request bodies to 8 KiB. |
 | Pool invitations | Anyone who receives the code can join the pool. Treat the code and invitation URL as shared secrets. A public launch would need invite controls, throttling and abuse monitoring. |
 | Score authority | A separate key grants scorekeeper privileges across the tournament. An ordinary pool creator has the same score privileges as a friend. Store the key outside the source bundle and replace the shared key with named operator accounts before public deployment. |
-| Concurrent writes | SQLite transactions serialize score changes, locks and entry updates. Write-ahead logging allows readers to keep serving while a writer commits. SQLite still admits one writer at a time, and a busy timeout puts a bound on waiting. |
+| Concurrent writes | SQLite transactions serialize score changes, locks and entry updates. Write-ahead logging allows a reader to keep its snapshot while a writer commits. SQLite admits one writer at a time. A three-second lock timeout returns HTTP 503 with a one-second retry hint. |
 | Host failure | Restarting the service against the same database preserves committed data. Losing the host or database file loses the tournament without a recoverable backup. A restore drill and separate backup destination would address this. |
 
-## With more time
+The default bind address is `127.0.0.1`. Any browser on this host can view the operations dashboard and public games. Specify `BRACKET_ADMIN_KEY` to supply an operator secret, or let startup create a random key next to the database. The default signing key is generated once and persists inside the database. `BRACKET_SECRET_KEY` overrides it and should match across replicas. Treat database copies as sensitive and exclude local keys and runtime state when sharing the repository.
 
-- **Add a feed adapter.** A licensed sports feed or supported provider API could send the same validated operation as the manual scorekeeper. Track upstream event time, ingestion lag, failed deliveries and corrections. Manual entry keeps the interview independent of external sites and a real match schedule.
+## Proposed work beyond the local demo
+
+- **Add a feed adapter.** A licensed sports feed or supported provider API could send the same validated operation as the manual scorekeeper. Track upstream event time, ingestion lag, failed deliveries and corrections. Manual entry keeps local operation independent of external sites and the live match schedule.
 - **Add asynchronous consumers when needed.** Persist an outbox event alongside the score transaction. A relay can publish to Kafka using game ID as the partition key. Notification and history consumers can replay events and deduplicate by game ID and revision. That avoids a score commit succeeding while its notification is lost.
 - **Run across hosts.** Introduce a load balancer, shared transactional database, HTTPS and centrally managed keys. Aggregate metrics and logs and add authenticated operator access, restore testing and alerting. Measurements on one laptop guide the next experiment.
