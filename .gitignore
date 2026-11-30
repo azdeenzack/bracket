@@ -1,0 +1,17 @@
+# Local interpreters, caches and editor files
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime state, credentials, temporary benchmark runs and delivery archives
+instance/
+*.sqlite*
+*.key
+*.secret
+.env
+*.log
+artifacts/
