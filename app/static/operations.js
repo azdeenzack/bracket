@@ -43,7 +43,8 @@ export function opsPage(metrics, demo) {
         <tbody>${rows}</tbody></table>
     </div>` : '<p class="empty">Open a match to generate score reads.</p>';
   return `<div class="wrap ops-page"><div class="section-head"><div><p class="eyebrow"><i class="gold-rule"></i> Operations</p><h1>Service dashboard</h1></div>
-      <p class="process-id">PID ${esc(metrics.processId)} <span>·</span> ${esc(number(metrics.uptimeSeconds))}s uptime</p></div>
+      <div class="ops-monitor-link"><a class="button outline" href="http://127.0.0.1:8001/" target="_blank" rel="noopener">Open live monitor ↗</a>
+      <p class="process-id">PID ${esc(metrics.processId)} <span>·</span> ${esc(number(metrics.uptimeSeconds))}s uptime</p></div></div>
     <p class="muted">Game reads on this process · Rolling ${esc(metrics.windowSeconds)}-second window</p>
     <div class="metrics-grid">${metric('Throughput', number(reads.requestsPerSecond, 1), '/s', 'Completed game reads per second')}
       ${metric('P95 latency', reads.requests ? number(reads.p95Ms, 2) : '—', 'ms', 'Histogram estimate for completed reads')}

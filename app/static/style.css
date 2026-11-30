@@ -5,6 +5,7 @@
   font-weight: 700;
   font-display: swap;
 }
+.ops-monitor-link { display: grid; justify-items: start; gap: 0.4rem; }
 :root {
   color-scheme: light;
   --ink: #191a17;

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#161714">
+  <title>Service overview | Touchline Monitor</title>
+  <link rel="icon" href="/static/monitor.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/monitor.css">
+  <script type="module" src="/static/dashboard.js"></script>
+</head>
+<body>
+  <a href="#main" class="skip">Skip to monitoring dashboard</a>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a href="/" class="brand" aria-label="Touchline Monitor home"><img src="/static/monitor.svg" width="32" height="32" alt=""> TOUCHLINE <span>MONITOR</span></a>
+      <div class="collector-status" id="collector-status" role="status"><i></i>Connecting</div>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+    <div class="heading-row">
+      <div><p class="kicker"><i class="gold-line"></i> Infrastructure</p><h1>Service overview</h1></div>
+      <div class="toolbar">
+        <label for="window-choice">Time range</label>
+        <select id="window-choice">
+          <option value="60">Last minute</option><option value="300">Last 5 minutes</option>
+          <option value="900">Last 15 minutes</option><option value="session">This tab’s session</option>
+        </select>
+        <button id="fresh-session" type="button">Start fresh</button>
+        <button id="refresh-now" type="button">Refresh</button>
+      </div>
+    </div>
+    <p id="monitor-notice" class="notice" role="status" hidden></p>
+    <section class="target panel" aria-labelledby="target-heading">
+      <div class="target-leading"><div class="target-icon" aria-hidden="true"><i></i><i></i><i></i></div><div><p class="kicker">Scrape target</p><h2 id="target-heading">Bracket app</h2><a id="target-link" target="_blank" rel="noopener" title="Open the bracket app in a new tab" hidden>Open target ↗</a></div></div>
+      <div class="target-state"><span id="up-status" class="status unknown">Waiting</span><p id="latest-scrape">Awaiting first scrape</p></div>
+      <div class="target-facts"><div><span>Last successful scrape</span><strong id="last-success">—</strong></div><div><span>Process</span><strong id="process">—</strong></div><div><span>Scrape interval</span><strong id="interval">—</strong></div></div>
+    </section>
+    <div class="metrics" id="readouts" aria-label="Latest observations"></div>
+    <section class="panel history" aria-labelledby="latency-title">
+      <div class="panel-heading"><div><p class="kicker">Request breakdown</p><h2 id="latency-title">Component latency</h2></div>
+        <label class="component-control">Component <select id="component-choice"></select></label></div>
+      <p id="component-description" class="muted description"></p>
+      <div class="chart" id="latency-chart"></div>
+      <p id="chart-empty" class="empty-hint" hidden></p>
+      <div class="inspection">
+        <label for="sample-choice">Inspect a scrape</label>
+        <input type="range" id="sample-choice" min="0" max="0" value="0" step="1" disabled>
+        <output for="sample-choice" id="sample-value">Waiting for data</output>
+      </div>
+      <details id="timing-details"><summary>All component timings for the inspected scrape</summary>
+        <div class="table-scroll" role="region" aria-label="Component timings" tabindex="0">
+          <table><thead><tr><th>Component</th><th>Calls</th><th>Mean</th><th>P95</th><th>Faults</th><th>Rejected</th></tr></thead>
+          <tbody id="timing-rows"></tbody></table>
+        </div>
+      </details>
+    </section>
+    <div class="panel-pair">
+      <section class="panel" aria-labelledby="traffic-title"><div class="panel-heading"><div><p class="kicker">Application traffic</p><h2 id="traffic-title">Requests &amp; errors</h2></div>
+        <label class="component-control">Series <select id="traffic-choice">
+          <option value="scoreReadsPerSecond">Game reads / sec</option><option value="requestsPerSecond">HTTP requests / sec</option>
+          <option value="httpFaults">5xx / interval</option><option value="httpRejected">4xx / interval</option>
+        </select></label></div><div class="chart compact" id="traffic-chart"></div>
+        <p class="traffic-value" id="traffic-value"></p><p class="footnote"><a id="app-ops" target="_blank" rel="noopener" aria-label="Simulate 20 fans in the app, opens in a new tab" title="Open application operations in a new tab" hidden>Simulate 20 fans in the app ↗</a></p></section>
+      <section class="panel" aria-labelledby="availability-title"><div class="panel-heading"><div><p class="kicker">Collector probes</p><h2 id="availability-title">Availability</h2></div><span class="unit-tag" id="sample-count">0 scrapes</span></div>
+        <div id="availability-chart" class="availability-chart"></div>
+        <div class="legend"><span><i class="pass"></i>Up</span><span><i class="degraded"></i>Degraded</span><span><i class="fail"></i>Down</span><span><i class="gap"></i>Gap</span></div>
+        <p id="availability-summary" class="muted description">Awaiting the first observation.</p>
+      </section>
+    </div>
+    <div class="panel-pair events-pair">
+      <section class="panel" aria-labelledby="event-title"><div class="panel-heading"><div><p class="kicker">Target history</p><h2 id="event-title">Recent events</h2></div></div><ol id="events" class="events"><li>Awaiting the first observation.</li></ol></section>
+      <section class="panel" aria-labelledby="diagnosis-title"><div class="panel-heading"><div><p class="kicker">Triage</p><h2 id="diagnosis-title">What to check</h2></div></div><div id="diagnosis"></div></section>
+    </div>
+  </main>
+  <footer class="wrap"><span>TOUCHLINE MONITOR</span><span>Collector time shown in your browser’s time zone</span></footer>
+</body>
+</html>
